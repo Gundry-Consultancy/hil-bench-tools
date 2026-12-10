@@ -2,9 +2,9 @@
 """
 build_map.py — one-time export of the canonical HIL I2C placement map.
 
-Single source of truth: the generator + component definitions in the
-`vendor/Wippersnapper_Components` submodule (branch add/hil-i2c-generator).
-This script imports that generator, reproduces its conflict-free channel /
+Single source of truth: the generator (`generate_hil_spreadsheet.py`, in this
+repo) + the component definitions in the `vendor/Wippersnapper_Components`
+submodule (adafruit/Wippersnapper_Components). This script imports that generator, reproduces its conflict-free channel /
 address / jumper assignment WITHOUT writing the spreadsheet (and without the
 Claude jumper-fetch step), merges the firmware-side `overlay.json` (driver
 names, currently-attached flags, PR #933 membership, notes), and emits:
@@ -25,7 +25,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 SUBMODULE = HERE / "vendor" / "Wippersnapper_Components"
-GEN_PATH = SUBMODULE / "generate_hil_spreadsheet.py"
+GEN_PATH = HERE / "generate_hil_spreadsheet.py"
 OVERLAY_PATH = HERE / "overlay.json"
 MAP_PATH = HERE / "hil_map.json"
 HTML_PATH = HERE / "sensor-coach.html"
@@ -35,9 +35,9 @@ NO_SOLDER = {"", "default", "mux isolation", "fixed"}
 
 
 def load_generator():
-    if not GEN_PATH.exists():
+    if not (SUBMODULE / "components" / "i2c").is_dir():
         raise SystemExit(
-            f"Generator not found at {GEN_PATH}.\n"
+            f"Component definitions not found under {SUBMODULE}.\n"
             "Run:  git submodule update --init --recursive"
         )
     spec = importlib.util.spec_from_file_location("hil_generator", GEN_PATH)
@@ -106,7 +106,7 @@ def build_records(g):
     """Generator placement for PROPOSALS, with attached devices PINNED to their
     current position carried over from hil_map.json (frozen out of the matrix)."""
     g.configure_muxes(False)  # single TCA9548A @ 0x77, matching the bench
-    comps = g.load_components(SUBMODULE)
+    comps = g.load_components(HERE, SUBMODULE)  # jumper cache here, definitions in vendor/
     assignment, picked_addr, _channel_addrs = g.assign_channels(comps)
 
     # ── Pinning: freeze attached devices at their committed position ──
