@@ -5,7 +5,8 @@ Bench tooling for the WipperSnapper hardware-in-the-loop I2C sensor string on a
 `mcu-qtpy-esp32s3-n4r2-hil006`).
 
 Everything keys off one **canonical placement map**, `hil_map.json`, generated from the
-`Wippersnapper_Components` sensor generator (a git submodule) plus a small firmware-side
+sensor generator (`generate_hil_spreadsheet.py`, reading the `Wippersnapper_Components`
+definitions from a git submodule) plus a small firmware-side
 `overlay.json`. No hand-maintained sensor tables.
 
 > 🎙️ **Live Sensor Coach app:** <https://gundry-consultancy.github.io/hil-bench-tools/>
@@ -17,11 +18,13 @@ Everything keys off one **canonical placement map**, `hil_map.json`, generated f
 | File | What |
 |---|---|
 | `hil_map.json` | Canonical map: per-sensor channel, address, jumper/solder, driver, attached, PR#933. **Generated — commit it.** |
-| `build_map.py` | One-time export: imports the submodule generator, merges `overlay.json`, writes `hil_map.json`, injects `sensor-coach.html`. |
+| `generate_hil_spreadsheet.py` | The generator: conflict-free channel / address / jumper assignment from the component definitions. Writes the human `.xlsx` (never committed) and checks its layout against `hil_map.json` (`MAP CHECK`). Moved here from adafruit/Wippersnapper_Components#338. |
+| `i2c_address_jumper_info.json` | Cached address-jumper / solder descriptions the generator reads. |
+| `build_map.py` | One-time export: imports the generator, merges `overlay.json`, writes `hil_map.json`, injects `sensor-coach.html`. |
 | `overlay.json` | Firmware-side facts the component data lacks: driver names, currently-attached flags, PR #933 membership, notes. |
 | `make_hil_pdf.py` | Renders `hil_sensor_attachment_guide.pdf` from the map (soldering section + per-channel attachment list). |
 | `sensor-coach.html` | Claude-powered **voice** helper: say a sensor, hear its channel + soldering. Map injected from `hil_map.json`. |
-| `vendor/Wippersnapper_Components` | Submodule → `tyeth-ai-assisted/Wippersnapper_Components @ add/hil-i2c-generator` (the generator + component definitions). |
+| `vendor/Wippersnapper_Components` | Submodule → `adafruit/Wippersnapper_Components` (component definitions only; pinned at `319af49`, the base the generator was written against). |
 | `.claude/skills/hil-sensor-map/` | Skill documenting the regenerate/import/spreadsheet workflow. |
 
 ## Quick start
