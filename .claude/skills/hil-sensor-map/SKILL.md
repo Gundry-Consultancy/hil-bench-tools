@@ -97,8 +97,9 @@ it is not committed here, so your working copy can carry hand notes without chur
 
 ```sh
 python generate_hil_spreadsheet.py -o ~/Downloads/hil_i2c_components.xlsx
-# (--dual-mux to also model the 2nd TCA9544A @ 0x71; --no-fetch to skip the claude
-#  jumper-info lookup for components missing from i2c_address_jumper_info.json)
+# (--dual-mux to also model the 2nd TCA9544A @ 0x71; --fetch to look up jumper info
+#  with the claude CLI for components missing from i2c_address_jumper_info.json;
+#  off by default, review what it writes)
 ```
 
 Each run ends with a `MAP CHECK` against `hil_map.json`: either "layout agrees" or one line per

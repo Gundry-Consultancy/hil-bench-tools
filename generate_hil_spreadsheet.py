@@ -147,7 +147,7 @@ def _find_claude_cli():
         return cmd
     # On Windows, npm global installs create .cmd shims
     if sys.platform == "win32":
-        for ext in (".cmd", ".exe", ".ps1"):
+        for ext in (".exe", ".cmd"):
             cmd = shutil.which("claude" + ext)
             if cmd:
                 return cmd
@@ -183,12 +183,12 @@ def fetch_jumper_info_via_claude(component_name, doc_url, addresses):
         return None
 
     try:
-        # Use shell=True on Windows for .cmd shims; direct exec elsewhere
-        use_shell = sys.platform == "win32" and claude_cmd.endswith(".cmd")
+        # No shell, and the prompt (component name + guide URL from the
+        # submodule) goes over stdin, never on the command line: a .cmd shim is
+        # run through cmd.exe by Windows, which would interpret '&' or quotes.
         result = subprocess.run(
-            [claude_cmd, "-p", prompt, "--output-format", "text"],
-            capture_output=True, text=True, timeout=120,
-            shell=use_shell,
+            [claude_cmd, "-p", "--output-format", "text"],
+            input=prompt, capture_output=True, text=True, timeout=120,
         )
         if result.returncode != 0:
             print(f"    claude exited with code {result.returncode}")
@@ -218,8 +218,10 @@ def fetch_jumper_info_via_claude(component_name, doc_url, addresses):
         return None
 
 
-def check_and_fetch_missing_jumper_info(base_dir, components, jumper_db):
-    """Check for components missing jumper info, offer to fetch via claude -p."""
+def check_and_fetch_missing_jumper_info(base_dir, components, jumper_db, fetch=False):
+    """Report components missing jumper info; with *fetch* (``--fetch``), look
+    them up via ``claude -p``. Off by default: it sends submodule-supplied text
+    to an LLM and writes the answers into i2c_address_jumper_info.json."""
     missing = []
     for comp in components:
         name = comp["dir"]
@@ -236,6 +238,11 @@ def check_and_fetch_missing_jumper_info(base_dir, components, jumper_db):
     for name, doc_url, addrs in missing:
         print(f"  - {name} ({', '.join(addrs)})")
     print(f"{'='*60}")
+
+    if not fetch:
+        print("Add entries to", JUMPER_JSON_PATH, "by hand, or rerun with --fetch to")
+        print("look them up with the claude CLI (check the result before committing).")
+        return jumper_db
 
     if not _find_claude_cli():
         print("'claude' CLI not found — cannot auto-fetch. Add entries manually to")
@@ -1238,8 +1245,11 @@ def main():
         "--no-map-check", action="store_true", help="Skip the hil_map.json comparison.",
     )
     parser.add_argument(
-        "--no-fetch", action="store_true",
-        help="Never offer to fetch missing jumper info with the claude CLI.",
+        "--fetch", action="store_true",
+        help="Look up missing jumper info with the claude CLI (off by default).",
+    )
+    parser.add_argument(
+        "--no-fetch", action="store_true", help=argparse.SUPPRESS,  # old flag; now the default
     )
     args = parser.parse_args()
     configure_muxes(args.dual_mux)
@@ -1250,8 +1260,9 @@ def main():
 
     # Check for missing jumper info and auto-fetch if possible
     jumper_db = load_jumper_info(base_dir)
-    if not args.no_fetch:
-        jumper_db = check_and_fetch_missing_jumper_info(base_dir, components, jumper_db)
+    jumper_db = check_and_fetch_missing_jumper_info(
+        base_dir, components, jumper_db, fetch=args.fetch and not args.no_fetch
+    )
     # Reload components to pick up any newly fetched info
     if any(c["dir"] not in jumper_db or c.get("has_jumper") is None for c in components):
         components = load_components(base_dir, components_root)
